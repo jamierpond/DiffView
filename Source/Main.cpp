@@ -41,6 +41,8 @@ constexpr auto usage =
     "  dv --version    the version and the commit it was built from\n"
     "  dv --mobile     the phone layout, one page at a time, at any width; dv\n"
     "                  switches to it by itself below 60 columns\n"
+    "  dv crashes list this machine's dv crash reports nobody has marked\n"
+    "                  fixed, grouped by where they happened\n"
     "\n"
     "It is a terminal UI for a human. F1 inside it lists the keys.\n"
     "\n"
@@ -534,6 +536,12 @@ int main(int argc, char* argv[])
             pondcrashreports::runCrashHandlerIfRequested(argc, argv))
     {
         return *handlerExitCode;
+    }
+
+    if (auto crashesExitCode = pondcrashreports::runCrashesCommandIfRequested(
+            {.appName = "DiffView"}, argc, argv))
+    {
+        return *crashesExitCode;
     }
 
     if (!isOnlyPrintingHelpOrVersion(argc, argv))
