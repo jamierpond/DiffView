@@ -129,6 +129,10 @@ target_link_libraries(DiffView PRIVATE
         ftxui::dom
         ftxui::component)
 set_strict_warnings_level(DiffView)
+res_embed_add(DiffView
+        FILES docs/AgentDocs.md
+        NAMESPACE AgentDocs
+        CATEGORY AgentDocs)
 pond_write_line_coverage(DiffView APP_NAME DiffView)
 pond_enable_crash_reports(DiffView)
 

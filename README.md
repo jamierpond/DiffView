@@ -193,6 +193,7 @@ around the working directory) and `dv <command> --help` has an example.
 | `dv show <id>` | One thread: the code block, the comment, every reply |
 | `dv reply <id> [-m] "<text>"` | Answer (text from stdin if not given) |
 | `dv resolve <id> ["<note>"]` | Resolve, with an optional closing note |
+| `dv docs` | Print [docs/AgentDocs.md](docs/AgentDocs.md), how coding agents use dv, as Markdown |
 
 The loop: run the `monitor` as a background shell task, so it costs nothing
 while nobody reviews (a watcher tool that times out would be re-armed all

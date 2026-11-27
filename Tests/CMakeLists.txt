@@ -30,3 +30,10 @@ set_strict_warnings_level(TelescopeTests)
 nano_discover_tests(TelescopeTests)
 
 pond_add_version_test(DiffView dv)
+
+add_test(NAME DiffViewPrintsItsAgentDocs
+        COMMAND "${CMAKE_COMMAND}"
+                "-DTESTED_EXECUTABLE=$<TARGET_FILE:DiffView>"
+                "-DTOOL_NAME=dv"
+                "-DAGENT_DOCS=${PROJECT_SOURCE_DIR}/docs/AgentDocs.md"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckAgentDocs.cmake")

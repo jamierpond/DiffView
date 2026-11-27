@@ -6,6 +6,7 @@
 
 #include <PondCrashReports/CrashReports.h>
 #include <PondVersion.h>
+#include <ResEmbed/ResEmbed.h>
 #include <Review.h>
 #include <Store.h>
 #include <Text.h>
@@ -52,6 +53,7 @@ constexpr auto usage =
     "  show       print one thread with its code\n"
     "  reply      answer a thread\n"
     "  resolve    close a thread\n"
+    "  docs       how coding agents use dv, as Markdown\n"
     "  help       this, or `dv help <command>`\n"
     "\n"
     "For coding agents: the human watches your edits in dv and comments line by\n"
@@ -134,6 +136,7 @@ const std::map<std::string, std::string>& commandHelp()
          "usage: dv resolve <id> [[-m] <note>] [--as <name>] [--force] [--repo <dir>]\n"
          "\n"
          "example: dv resolve 4 --as diffview-dev \"Renamed in 3f2a1c.\"\n"},
+        {"docs", "Print how coding agents use dv, as Markdown.\n\nusage: dv docs\n"},
         {"help",
          "usage: dv help [<command>]\n"
          "\n"
@@ -505,6 +508,24 @@ int printVersion()
     return 0;
 }
 
+bool isAgentDocsCommand(int argc, char* argv[])
+{
+    return argc > 1 && std::string {argv[1]} == "docs";
+}
+
+int runAgentDocsCommand(int argc)
+{
+    if (argc > 2)
+    {
+        std::fputs("dv: docs takes no arguments\n", stderr);
+        return 2;
+    }
+
+    auto agentDocs = ResEmbed::get("AgentDocs.md", "AgentDocs");
+    std::fwrite(agentDocs.data(), 1, agentDocs.size(), stdout);
+    return 0;
+}
+
 // Starting crash reports takes about 7 ms, more than printing help or the
 // version does, so those skip it.
 bool isOnlyPrintingHelpOrVersion(int argc, char* argv[])
@@ -543,6 +564,9 @@ int main(int argc, char* argv[])
     {
         return *crashesExitCode;
     }
+
+    if (isAgentDocsCommand(argc, argv))
+        return runAgentDocsCommand(argc);
 
     if (!isOnlyPrintingHelpOrVersion(argc, argv))
     {
