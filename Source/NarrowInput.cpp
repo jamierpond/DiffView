@@ -67,6 +67,18 @@ bool isTap(const ftxui::Mouse& mouse)
     return mouse.button == ftxui::Mouse::Left
            && mouse.motion == ftxui::Mouse::Pressed;
 }
+
+ftxui::Event makeEventForTypedByte(char typedByte)
+{
+    constexpr auto firstPrintableByte = ' ';
+    constexpr auto lastPrintableByte = '~';
+    auto input = std::string {typedByte};
+
+    if (typedByte >= firstPrintableByte && typedByte <= lastPrintableByte)
+        return ftxui::Event::Character(input);
+
+    return ftxui::Event::Special(input);
+}
 } // namespace
 
 bool Viewer::onEventInCurrentLayout(const ftxui::Event& event)
@@ -81,6 +93,12 @@ bool Viewer::onEventInCurrentLayout(const ftxui::Event& event)
 
     if (isNarrow && event != ftxui::Event::Custom)
         shouldRevealCursor = true;
+
+    if (auto typedByte = findKeyTypedRightAfterEscape(event.input()))
+    {
+        onEvent(ftxui::Event::Escape);
+        return onEvent(makeEventForTypedByte(*typedByte));
+    }
 
     return onEvent(event);
 }

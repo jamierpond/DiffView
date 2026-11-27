@@ -149,3 +149,13 @@ auto tYank = test("Keymap/y yanks at once, starting no sequence") = []
     check(command && command->action == Action::yank);
     check(keys.pending().empty());
 };
+
+auto tKeyAfterEscape =
+    test("Keymap/a key typed right after Esc is split from the Esc") = []
+{
+    check(findKeyTypedRightAfterEscape("\x1bk") == 'k');
+    check(findKeyTypedRightAfterEscape("\x1b\x1b") == '\x1b');
+    check(!findKeyTypedRightAfterEscape("\x1b"));
+    check(!findKeyTypedRightAfterEscape("k"));
+    check(!findKeyTypedRightAfterEscape("\x1b[A"));
+};

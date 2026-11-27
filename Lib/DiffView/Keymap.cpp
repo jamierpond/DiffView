@@ -88,6 +88,18 @@ const std::map<std::string, Action>& sequences()
 }
 } // namespace
 
+std::optional<char> findKeyTypedRightAfterEscape(std::string_view terminalInput)
+{
+    constexpr auto escapeByte = '\x1b';
+    constexpr auto escapeAndOneKeyLength = std::size_t {2};
+
+    if (terminalInput.size() != escapeAndOneKeyLength
+        || terminalInput.front() != escapeByte)
+        return std::nullopt;
+
+    return terminalInput.back();
+}
+
 std::optional<Command> KeyParser::feed(const std::string& key)
 {
     if (key == "Esc")

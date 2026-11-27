@@ -72,6 +72,10 @@ struct Command
 // The action's name in the session log: "next-hunk" for Action::nextHunk.
 std::string_view getActionName(Action action);
 
+// A terminal sends Esc as one byte, and the same byte starts Alt+key, so a key
+// typed within 50 ms of Esc arrives joined to it as "\x1bk". Returns that k.
+std::optional<char> findKeyTypedRightAfterEscape(std::string_view terminalInput);
+
 // Keys are named "j", "G", " " (the leader), "C-d", "Tab", "Enter", "Esc".
 class KeyParser
 {
