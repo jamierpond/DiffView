@@ -29,6 +29,10 @@ commit, untracked files included. `b` changes it. `name...` means the
 merge-base of HEAD and `name`, as in `git diff main...`; anything else
 (`main`, a sha, `HEAD~3`) is that exact commit.
 
+`dv --dir Source` (with or without a base: `dv develop --dir ./Source`) opens
+with the tree filtered to the files under that folder. It sets the same
+filter `f` does, so `F` shows the rest again.
+
 A diff can also come in on standard input: `git diff main | dv`, a filtered
 diff from another tool, or `dv < x.patch`. It must be in `git diff` format
 (colours are fine). dv shows it as it came: changing the base, whole-file

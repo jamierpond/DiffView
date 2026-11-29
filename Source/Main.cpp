@@ -35,6 +35,8 @@ constexpr auto usage =
     "  dv main...      against where HEAD forked from main\n"
     "  dv HEAD~3       against that exact commit\n"
     "  dv ~/other      another repo\n"
+    "  dv --dir Source only the files under that folder; F inside dv shows\n"
+    "                  the rest again\n"
     "  git diff main | dv\n"
     "                  a diff from a pipe or file (`dv < x.patch`), shown as\n"
     "                  is: no base, no refresh. Comments are kept only\n"
@@ -418,12 +420,54 @@ bool readPipedDiffIntoOptions(diffview::Options& options)
     return true;
 }
 
-int openViewer(diffview::Options& options, const std::string& path);
+// nullopt when the folder is not inside the repo.
+std::optional<std::string> findRepoRelativeFolder(const std::string& repoRoot,
+                                                  const std::string& folder)
+{
+    auto root = std::filesystem::weakly_canonical(repoRoot);
+    auto relative =
+        std::filesystem::weakly_canonical(folder).lexically_relative(root);
+
+    if (relative.empty() || *relative.begin() == "..")
+        return std::nullopt;
+
+    return relative.generic_string();
+}
+
+struct ViewerLaunch
+{
+    std::string path;
+    std::string folderToShow;
+};
+
+// Sets the tree's starting filter to the folder; returns what is wrong with it.
+std::optional<std::string> findFolderToShowError(diffview::Options& options,
+                                                 const std::string& repoRoot,
+                                                 const std::string& folderToShow)
+{
+    if (folderToShow.empty())
+        return std::nullopt;
+
+    if (!std::filesystem::is_directory(folderToShow))
+        return "--dir " + folderToShow + " is not a folder";
+
+    auto folder = findRepoRelativeFolder(repoRoot, folderToShow);
+
+    if (!folder)
+        return "--dir " + folderToShow + " is not inside " + repoRoot;
+
+    options.startingPathFilterPattern =
+        diffview::makePathFilterPatternForFolder(*folder);
+    return std::nullopt;
+}
+
+int openViewer(diffview::Options& options, const ViewerLaunch& launch);
 
 int runViewer(int argc, char* argv[])
 {
     auto options = diffview::Options {};
-    auto path = std::filesystem::current_path().string();
+    auto launch = ViewerLaunch {std::filesystem::current_path().string(), {}};
+    auto& path = launch.path;
 
     for (auto i = 1; i < argc; ++i)
     {
@@ -439,6 +483,8 @@ int runViewer(int argc, char* argv[])
             options.base = diffview::git::BaseSpec::parse(argv[++i]);
         else if (arg == "--repo" && i + 1 < argc)
             path = argv[++i];
+        else if (arg == "--dir" && i + 1 < argc)
+            launch.folderToShow = argv[++i];
         else if (arg == "--mobile")
             options.layout = diffview::LayoutRequest::alwaysNarrow;
         // Like `git diff main`: a positional that isn't a directory is the base.
@@ -450,11 +496,36 @@ int runViewer(int argc, char* argv[])
             return usageError("unknown option " + arg, {});
     }
 
-    return openViewer(options, path);
+    return openViewer(options, launch);
 }
 
-int openViewer(diffview::Options& options, const std::string& path)
+int openViewerOnRepo(diffview::Options& options,
+                     const std::string& repoRoot,
+                     const std::string& folderToShow)
 {
+    if (auto error = findFolderToShowError(options, repoRoot, folderToShow))
+        return usageError(*error, {});
+
+    auto store = openStore(repoRoot);
+
+    if (!store)
+        return 1;
+
+    options.repo = repoRoot;
+    options.store = *store;
+    options.mergeNotes = diffview::mergeWorktreeStores(*store);
+    diffview::logEvent(
+        "tui.open",
+        {{"base", options.base.label()},
+         {"piped", options.pipedFiles.has_value()},
+         {"merge_notes", static_cast<int>(options.mergeNotes.size())}});
+    return eacp::Apps::run<diffview::Viewer>(options);
+}
+
+int openViewer(diffview::Options& options, const ViewerLaunch& launch)
+{
+    const auto& path = launch.path;
+
     if (!diffview::isStandardOutputTerminal())
     {
         diffview::logEvent("tui.error", {{"reason", "no-terminal"}});
@@ -482,20 +553,7 @@ int openViewer(diffview::Options& options, const std::string& path)
         return 1;
     }
 
-    auto store = openStore(*root);
-
-    if (!store)
-        return 1;
-
-    options.repo = *root;
-    options.store = *store;
-    options.mergeNotes = diffview::mergeWorktreeStores(*store);
-    diffview::logEvent(
-        "tui.open",
-        {{"base", options.base.label()},
-         {"piped", options.pipedFiles.has_value()},
-         {"merge_notes", static_cast<int>(options.mergeNotes.size())}});
-    return eacp::Apps::run<diffview::Viewer>(options);
+    return openViewerOnRepo(options, *root, launch.folderToShow);
 }
 bool isVersionRequest(int argc, char* argv[])
 {

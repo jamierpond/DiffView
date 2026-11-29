@@ -83,6 +83,7 @@ Viewer::Viewer(const Options& optionsToUse)
            | ftxui::CatchEvent([this](const ftxui::Event& event)
                                { return onEventInCurrentLayout(event); });
 
+    pathFilter = parsePathFilter(options.startingPathFilterPattern);
     screen.TrackMouse(false);
 
     // Ctrl-C is ours: quitting must ask about an unsubmitted draft.

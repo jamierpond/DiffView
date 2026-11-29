@@ -51,3 +51,16 @@ auto tPathFilterFilterPaths =
           == std::vector<std::string> {"a.h", "c.h"});
     check(filterPaths(paths, std::nullopt) == paths);
 };
+
+auto tPathFilterForFolder =
+    test("PathFilter/a folder's pattern keeps only the files under it") = []
+{
+    auto filter = parsePathFilter(makePathFilterPatternForFolder("Source"));
+    check(filter->matches("Source/Main.cpp"));
+    check(!filter->matches("Tests/Source/Main.cpp"));
+    check(!filter->matches("SourceOther/Main.cpp"));
+
+    check(makePathFilterPatternForFolder("Lib/Diff.View/") == R"(^Lib/Diff\.View/)");
+    check(makePathFilterPatternForFolder(".").empty());
+    check(makePathFilterPatternForFolder("").empty());
+};

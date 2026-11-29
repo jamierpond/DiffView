@@ -45,6 +45,9 @@ struct Options
     git::BaseSpec base;
     LayoutRequest layout = LayoutRequest::byWidth;
 
+    // The tree's file filter at launch (`dv --dir Source`); empty for none.
+    std::string startingPathFilterPattern;
+
     // Read from a pipe (`git diff main | dv`) and shown as is: git never
     // recomputes it.
     std::optional<std::vector<FileDiff>> pipedFiles;

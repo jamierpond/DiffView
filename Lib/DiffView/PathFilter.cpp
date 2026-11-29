@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 
 namespace diffview
 {
@@ -42,6 +43,29 @@ std::optional<PathFilter> parsePathFilter(const std::string& pattern)
     {
         return std::nullopt;
     }
+}
+
+std::string makePathFilterPatternForFolder(const std::string& repoRelativeFolder)
+{
+    constexpr auto regexSpecialCharacters = std::string_view {R"(\^$.|?*+()[]{})"};
+
+    if (repoRelativeFolder.empty() || repoRelativeFolder == ".")
+        return {};
+
+    auto pattern = std::string {"^"};
+
+    for (auto character: repoRelativeFolder)
+    {
+        if (regexSpecialCharacters.find(character) != std::string_view::npos)
+            pattern += '\\';
+
+        pattern += character;
+    }
+
+    if (!pattern.ends_with("/"))
+        pattern += '/';
+
+    return pattern;
 }
 
 std::vector<std::string> filterPaths(const std::vector<std::string>& paths,

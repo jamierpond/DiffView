@@ -22,6 +22,10 @@ struct PathFilter
 // nullopt for an empty pattern, a bare !, or an invalid regex.
 std::optional<PathFilter> parsePathFilter(const std::string& pattern);
 
+// The pattern that keeps only the files under a folder: "^Source/" for
+// "Source". Empty for the repo's own folder ("" or ".").
+std::string makePathFilterPatternForFolder(const std::string& repoRelativeFolder);
+
 std::vector<std::string> filterPaths(const std::vector<std::string>& paths,
                                      const std::optional<PathFilter>& filter);
 } // namespace diffview
