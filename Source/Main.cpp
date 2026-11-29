@@ -463,11 +463,47 @@ std::optional<std::string> findFolderToShowError(diffview::Options& options,
 
 int openViewer(diffview::Options& options, const ViewerLaunch& launch);
 
+bool applyViewerOptionWithValue(const std::string& option,
+                                const std::string& value,
+                                diffview::Options& options,
+                                ViewerLaunch& launch)
+{
+    if (option == "--base")
+    {
+        options.base = diffview::git::BaseSpec::parse(value);
+        return true;
+    }
+
+    if (option == "--repo")
+    {
+        launch.path = value;
+        return true;
+    }
+
+    if (option == "--dir")
+    {
+        launch.folderToShow = value;
+        return true;
+    }
+
+    return false;
+}
+
+// Like `git diff main`: a positional that isn't a directory is the base.
+void applyViewerPositionalArgument(const std::string& argument,
+                                   diffview::Options& options,
+                                   ViewerLaunch& launch)
+{
+    if (std::filesystem::is_directory(argument))
+        launch.path = argument;
+    else
+        options.base = diffview::git::BaseSpec::parse(argument);
+}
+
 int runViewer(int argc, char* argv[])
 {
     auto options = diffview::Options {};
     auto launch = ViewerLaunch {std::filesystem::current_path().string(), {}};
-    auto& path = launch.path;
 
     for (auto i = 1; i < argc; ++i)
     {
@@ -479,19 +515,19 @@ int runViewer(int argc, char* argv[])
             return 0;
         }
 
-        if (arg == "--base" && i + 1 < argc)
-            options.base = diffview::git::BaseSpec::parse(argv[++i]);
-        else if (arg == "--repo" && i + 1 < argc)
-            path = argv[++i];
-        else if (arg == "--dir" && i + 1 < argc)
-            launch.folderToShow = argv[++i];
-        else if (arg == "--mobile")
+        auto hasValue = i + 1 < argc;
+
+        if (hasValue
+            && applyViewerOptionWithValue(arg, argv[i + 1], options, launch))
+        {
+            ++i;
+            continue;
+        }
+
+        if (arg == "--mobile")
             options.layout = diffview::LayoutRequest::alwaysNarrow;
-        // Like `git diff main`: a positional that isn't a directory is the base.
-        else if (!arg.starts_with("-") && std::filesystem::is_directory(arg))
-            path = arg;
         else if (!arg.starts_with("-"))
-            options.base = diffview::git::BaseSpec::parse(arg);
+            applyViewerPositionalArgument(arg, options, launch);
         else
             return usageError("unknown option " + arg, {});
     }
