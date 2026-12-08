@@ -2,13 +2,16 @@
 #include "Text.h"
 
 #include <charconv>
+#include <filesystem>
 
 namespace diffview
 {
 namespace
 {
 constexpr auto gitHeader = std::string_view {"diff --git "};
+constexpr auto renameSource = std::string_view {"rename from "};
 constexpr auto renameTarget = std::string_view {"rename to "};
+constexpr auto renameArrow = std::string_view {" → "};
 
 void parseRange(std::string_view text, int& start, int& count)
 {
@@ -53,8 +56,9 @@ bool parseHunkHeader(std::string_view line, Hunk& hunk)
     return true;
 }
 
-// With --no-renames both sides are the same path, so split in the middle:
-// splitting on " b/" breaks on names with spaces.
+// Both sides are the same path unless renamed, so split in the middle:
+// splitting on " b/" breaks on names with spaces. A rename's paths come from
+// its "rename from" and "rename to" lines instead.
 std::string pathFromGitHeader(std::string_view line)
 {
     auto rest = line.substr(gitHeader.size());
@@ -91,6 +95,59 @@ std::string pathFromMarker(std::string_view line)
         return unquoted.substr(2);
 
     return unquoted;
+}
+
+bool isFileMarkerLine(std::string_view line)
+{
+    return line.starts_with("+++ ") || line.starts_with("--- ");
+}
+
+bool readRenameLine(std::string_view line, FileDiff& file)
+{
+    if (line.starts_with(renameSource))
+        file.pathBeforeRename = unquotePath(line.substr(renameSource.size()));
+    else if (line.starts_with(renameTarget))
+        file.path = unquotePath(line.substr(renameTarget.size()));
+    else
+        return false;
+
+    file.status = FileStatus::renamed;
+    return true;
+}
+
+bool readAddedOrDeletedLine(std::string_view line, FileDiff& file)
+{
+    if (line.starts_with("new file mode"))
+        file.status = FileStatus::added;
+    else if (line.starts_with("deleted file mode"))
+        file.status = FileStatus::deleted;
+    else
+        return false;
+
+    return true;
+}
+
+bool isBinaryLine(std::string_view line)
+{
+    return line.starts_with("Binary files ") || line.starts_with("GIT binary patch");
+}
+
+void readFileHeaderLine(std::string_view line, FileDiff& file)
+{
+    if (readRenameLine(line, file) || readAddedOrDeletedLine(line, file))
+        return;
+
+    if (isBinaryLine(line))
+    {
+        file.binary = true;
+        return;
+    }
+
+    if (!isFileMarkerLine(line) || file.status == FileStatus::renamed)
+        return;
+
+    if (auto path = pathFromMarker(line); !path.empty())
+        file.path = path;
 }
 } // namespace
 
@@ -185,6 +242,8 @@ char statusLetter(FileStatus status)
             return '?';
         case FileStatus::unchanged:
             return ' ';
+        case FileStatus::renamed:
+            return 'R';
         case FileStatus::modified:
             break;
     }
@@ -198,6 +257,7 @@ void finalize(FileDiff& file)
     file.removed = 0;
 
     auto hash = fnv1a(file.path);
+    hash = fnv1a(file.pathBeforeRename, hash);
     hash = fnv1a(std::string(1, statusLetter(file.status)), hash);
     hash = fnv1a(file.note, hash);
 
@@ -311,34 +371,33 @@ std::vector<FileDiff> parseDiff(std::string_view text)
         if (line.starts_with("\\"))
             continue;
 
-        if (!file.hunks.empty())
-            continue;
-
-        if (line.starts_with("new file mode"))
-            file.status = FileStatus::added;
-        else if (line.starts_with("deleted file mode"))
-            file.status = FileStatus::deleted;
-        else if (line.starts_with("Binary files ")
-                 || line.starts_with("GIT binary patch"))
-            file.binary = true;
-        else if (line.starts_with(renameTarget))
-            file.path = unquotePath(line.substr(renameTarget.size()));
-        else if (line.starts_with("+++ "))
-        {
-            if (auto path = pathFromMarker(line); !path.empty())
-                file.path = path;
-        }
-        else if (line.starts_with("--- "))
-        {
-            if (auto path = pathFromMarker(line); !path.empty())
-                file.path = path;
-        }
+        if (file.hunks.empty())
+            readFileHeaderLine(line, file);
     }
 
     if (!files.empty())
         finalize(files.back());
 
     return files;
+}
+
+std::string describePathWithRename(const FileDiff& file)
+{
+    if (file.pathBeforeRename.empty())
+        return file.path;
+
+    return file.pathBeforeRename + std::string {renameArrow} + file.path;
+}
+
+std::string describePathBeforeRenameFromNewFolder(const FileDiff& file)
+{
+    auto oldPath = std::filesystem::path {file.pathBeforeRename};
+    auto newPath = std::filesystem::path {file.path};
+
+    if (oldPath.parent_path() == newPath.parent_path())
+        return oldPath.filename().string();
+
+    return file.pathBeforeRename;
 }
 
 FileDiff unchangedFile(const std::string& path, std::string_view content)

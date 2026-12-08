@@ -61,7 +61,7 @@ eacp::Processes::ProcessOptions
                    {"diff",
                     "--no-color",
                     "--no-ext-diff",
-                    "--no-renames",
+                    "-M",
                     "--no-relative",
                     "--src-prefix=a/",
                     "--dst-prefix=b/",

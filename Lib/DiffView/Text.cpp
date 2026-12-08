@@ -204,6 +204,16 @@ std::string_view keepLastCodepoints(std::string_view text, int count)
     return text.substr(advance(text, 0, skipped));
 }
 
+std::string fitPathToWidth(const std::string& path, int width)
+{
+    constexpr auto ellipsisWidth = 1;
+
+    if (codepointCount(path) <= width || width <= ellipsisWidth)
+        return path;
+
+    return "…" + std::string {keepLastCodepoints(path, width - ellipsisWidth)};
+}
+
 std::vector<ByteRange> findWrapRanges(std::string_view line, int width)
 {
     width = std::max(1, width);

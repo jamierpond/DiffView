@@ -30,6 +30,8 @@ Color statusColor(FileStatus status)
             return Color::Red;
         case FileStatus::unchanged:
             return Color::Default;
+        case FileStatus::renamed:
+            return Color::Cyan;
         case FileStatus::modified:
             break;
     }
@@ -243,7 +245,51 @@ LineTheme findLineTheme(LineKind kind)
     return {};
 }
 
+Elements renderTreeChangeCounts(const FileDiff& file)
+{
+    return {text(" +" + std::to_string(file.added)) | color(Color::Green) | dim,
+            text(" -" + std::to_string(file.removed) + " ") | color(Color::Red)
+                | dim};
+}
+
+std::string describeFileHeaderTitle(const FileDiff& file)
+{
+    if (file.path.empty())
+        return "General notes";
+
+    if (file.status == FileStatus::unchanged)
+        return file.path + "  unchanged";
+
+    auto title = describePathWithRename(file) + "  " + statusLetter(file.status);
+
+    if (!file.binary)
+        title +=
+            "  +" + std::to_string(file.added) + " -" + std::to_string(file.removed);
+
+    return title;
+}
 } // namespace
+
+void insertPathBeforeRename(Elements& parts,
+                            std::size_t nameIndex,
+                            const FileDiff& file,
+                            int width)
+{
+    constexpr auto renameArrow = " → ";
+    constexpr auto narrowestReadablePathBeforeRename = 4;
+
+    auto rowWithoutPathBeforeRename = hbox(parts);
+    rowWithoutPathBeforeRename->ComputeRequirement();
+    auto room = width - rowWithoutPathBeforeRename->requirement().min_x
+                - codepointCount(renameArrow);
+
+    if (room < narrowestReadablePathBeforeRename)
+        return;
+
+    auto shown = fitPathToWidth(describePathBeforeRenameFromNewFolder(file), room);
+    auto nameAt = parts.begin() + static_cast<std::ptrdiff_t>(nameIndex);
+    parts.insert(nameAt, {text(shown) | dim, text(renameArrow) | dim});
+}
 
 // The search match's yellow wins over the changed span's background.
 Element highlightText(const std::string& text,
@@ -419,43 +465,7 @@ Element Viewer::renderTree(int width, int height)
                 continue;
             }
 
-            auto file = changedFile(row.path);
-            auto recent = tracker.isRecent(row.path, now, recentWindowMs);
-            auto letter = file ? statusLetter(file->get().status) : ' ';
-
-            parts.push_back(
-                text(std::string(1, letter) + " ")
-                | color(file ? statusColor(file->get().status) : Color::Default));
-
-            auto name = text(row.name);
-
-            if (recent)
-                name = name | color(Color::Magenta) | bold;
-
-            parts.push_back(name);
-
-            if (recent)
-                parts.push_back(text(" ◆") | color(Color::Magenta));
-
-            if (tracker.isUnseen(row.path))
-                parts.push_back(text(" ●") | color(Color::Cyan));
-
-            auto comments = countOpenComments(row.path);
-
-            if (comments > 0)
-                parts.push_back(text(" ✎" + std::to_string(comments))
-                                | color(Color::Yellow));
-
-            parts.push_back(filler());
-
-            if (file && !file->get().binary)
-            {
-                parts.push_back(text(" +" + std::to_string(file->get().added))
-                                | color(Color::Green) | dim);
-                parts.push_back(
-                    text(" -" + std::to_string(file->get().removed) + " ")
-                    | color(Color::Red) | dim);
-            }
+            parts = renderTreeFileParts(std::move(parts), row, width, now);
         }
 
         auto line = hbox(std::move(parts));
@@ -467,6 +477,58 @@ Element Viewer::renderTree(int width, int height)
     }
 
     return vbox(std::move(lines)) | flex;
+}
+
+Elements Viewer::renderFileMarkers(const std::string& path, std::int64_t now)
+{
+    auto markers = Elements {};
+
+    if (tracker.isRecent(path, now, recentWindowMs))
+        markers.push_back(text(" ◆") | color(Color::Magenta));
+
+    if (tracker.isUnseen(path))
+        markers.push_back(text(" ●") | color(Color::Cyan));
+
+    if (auto comments = countOpenComments(path); comments > 0)
+        markers.push_back(text(" ✎" + std::to_string(comments))
+                          | color(Color::Yellow));
+
+    return markers;
+}
+
+Elements Viewer::renderTreeFileParts(Elements parts,
+                                     const TreeRow& row,
+                                     int width,
+                                     std::int64_t now)
+{
+    auto file = changedFile(row.path);
+    auto letter = file ? statusLetter(file->get().status) : ' ';
+
+    parts.push_back(
+        text(std::string(1, letter) + " ")
+        | color(file ? statusColor(file->get().status) : Color::Default));
+
+    auto nameIndex = parts.size();
+    auto name = text(row.name);
+
+    if (tracker.isRecent(row.path, now, recentWindowMs))
+        name = name | color(Color::Magenta) | bold;
+
+    parts.push_back(name);
+    std::ranges::move(renderFileMarkers(row.path, now), std::back_inserter(parts));
+    parts.push_back(filler());
+
+    if (!file)
+        return parts;
+
+    if (!file->get().binary)
+        std::ranges::move(renderTreeChangeCounts(file->get()),
+                          std::back_inserter(parts));
+
+    if (!file->get().pathBeforeRename.empty())
+        insertPathBeforeRename(parts, nameIndex, file->get(), width);
+
+    return parts;
 }
 
 Element Viewer::renderDiff(int width, int height)
@@ -790,15 +852,7 @@ Element Viewer::renderRow(const DiffRow& row, int index, int width)
     {
         case RowKind::fileHeader:
         {
-            auto title = file.path + "  " + statusLetter(file.status);
-
-            if (file.path.empty())
-                title = "General notes";
-            else if (file.status == FileStatus::unchanged)
-                title = file.path + "  unchanged";
-            else if (!file.binary)
-                title += "  +" + std::to_string(file.added) + " -"
-                         + std::to_string(file.removed);
+            auto title = describeFileHeaderTitle(file);
 
             element = hbox({text(" "), body(title) | bold, filler()})
                       | bgcolor(Color::RGB(40, 42, 54));

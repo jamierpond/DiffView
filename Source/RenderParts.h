@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Diff.h>
 #include <Highlight.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -26,6 +27,12 @@ struct TextRange
 ftxui::Color cursorBackground(bool focused);
 ftxui::Element cursorLine(ftxui::Element line, bool focused);
 std::string padLeft(const std::string& text, int width);
+
+// Shortened from its start to fit the row; left out when too little would fit.
+void insertPathBeforeRename(ftxui::Elements& parts,
+                            std::size_t nameIndex,
+                            const FileDiff& file,
+                            int width);
 
 ftxui::Element highlightText(const std::string& text,
                              const std::vector<Token>& tokens,

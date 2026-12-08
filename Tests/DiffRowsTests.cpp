@@ -77,6 +77,18 @@ auto tBinary = test("DiffRows/a binary file is a header and one message row") = 
     check(rows[1].kind == RowKind::message);
 };
 
+auto tPureRenameMessage =
+    test("DiffRows/a move with no content changes says so in one message row") = []
+{
+    auto file = FileDiff {.path = "src/new.txt",
+                          .pathBeforeRename = "src/old.txt",
+                          .status = FileStatus::renamed};
+    auto rows = buildRows(file, {}, {}, 80);
+
+    check(rows.size() == 2);
+    check(rows[1].text == "Moved with no content changes");
+};
+
 auto tReplyRows = test("DiffRows/replies follow the comment inside its block") = []
 {
     auto file = sample();

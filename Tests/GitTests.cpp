@@ -107,6 +107,31 @@ auto tRemovedFromIndex = test(
     check(same.has_value() && same->status == FileStatus::unchanged);
 };
 
+auto tCommittedMove = test("Git/a committed move is one renamed file") = []
+{
+    auto repo = freshRepo("committed-move");
+    constexpr auto tenLines =
+        "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n";
+    write(repo, "tracked.txt", tenLines);
+    git::run(git::command(repo, {"commit", "-q", "-am", "ten lines"}));
+    auto base = trim(*git::run(git::resolveBase(repo, {})));
+
+    eacp::Files::createDirectories(std::filesystem::path {repo} / "moved");
+    git::run(git::command(repo, {"mv", "tracked.txt", "moved/tracked.txt"}));
+    write(repo,
+          "moved/tracked.txt",
+          "one\ntwo\nthree\nfour\nFIVE\nsix\nseven\neight\nnine\nten\n");
+    git::run(git::command(repo, {"commit", "-q", "-am", "move"}));
+
+    auto files = parseDiff(*git::run(git::diff(repo, base)));
+
+    check(files.size() == 1);
+    check(files[0].status == FileStatus::renamed);
+    check(files[0].path == "moved/tracked.txt");
+    check(files[0].pathBeforeRename == "tracked.txt");
+    check(files[0].added == 1 && files[0].removed == 1);
+};
+
 auto tWholeFileContext =
     test("Git/whole file context puts every line in one hunk") = []
 {

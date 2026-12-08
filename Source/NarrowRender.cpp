@@ -1,4 +1,5 @@
 #include "NarrowParts.h"
+#include "RenderParts.h"
 #include "Viewer.h"
 
 #include <IntraLine.h>
@@ -80,6 +81,7 @@ Color findStatusColor(FileStatus status)
         case FileStatus::deleted:
             return convertToColor(narrowRemovedColours.marker);
         case FileStatus::modified:
+        case FileStatus::renamed:
         case FileStatus::unchanged:
             break;
     }
@@ -158,17 +160,6 @@ std::string findMarkFor(bool isCursor, bool isSelected)
         return selectedMark;
 
     return " ";
-}
-
-// The path's end, which names the file, when the whole path does not fit.
-std::string fitPathToWidth(const std::string& path, int width)
-{
-    constexpr auto ellipsisWidth = 1;
-
-    if (codepointCount(path) <= width || width <= ellipsisWidth)
-        return path;
-
-    return "…" + std::string {keepLastCodepoints(path, width - ellipsisWidth)};
 }
 
 bool isTappableNarrowRow(RowKind kind)
@@ -468,7 +459,7 @@ Element Viewer::renderNarrowFileList(ScreenArea body)
             continue;
 
         auto entry = renderNarrowFileEntry(
-            treeRows[static_cast<std::size_t>(i)], i, entryHeight);
+            treeRows[static_cast<std::size_t>(i)], i, entryHeight, body);
 
         if (auto area = appendVisibleLines(lines, std::move(entry), span, view))
             tapTargets.push_back(
@@ -478,8 +469,10 @@ Element Viewer::renderNarrowFileList(ScreenArea body)
     return vbox(std::move(lines));
 }
 
-std::vector<Element>
-    Viewer::renderNarrowFileEntry(const TreeRow& row, int index, int entryHeight)
+std::vector<Element> Viewer::renderNarrowFileEntry(const TreeRow& row,
+                                                   int index,
+                                                   int entryHeight,
+                                                   ScreenArea list)
 {
     auto isCursor = index == treeCursor;
     auto lead =
@@ -494,7 +487,7 @@ std::vector<Element>
         if (row.path.empty())
             return renderNarrowGeneralLines(lead);
 
-        return renderNarrowFileLines(row, lead);
+        return renderNarrowFileLines(row, lead, list);
     }();
 
     while (static_cast<int>(lines.size()) < entryHeight)
@@ -529,25 +522,23 @@ std::vector<Element> Viewer::renderNarrowGeneralLines(const NarrowEntryLead& lea
 }
 
 std::vector<Element> Viewer::renderNarrowFileLines(const TreeRow& row,
-                                                   const NarrowEntryLead& lead)
+                                                   const NarrowEntryLead& lead,
+                                                   ScreenArea list)
 {
     auto file = changedFile(row.path);
     auto status = file ? file->get().status : FileStatus::unchanged;
     auto first = Elements {lead.mark,
                            text(lead.indent),
                            text(std::string(1, statusLetter(status)) + " ")
-                               | color(findStatusColor(status)) | bold,
-                           text(row.name) | bold};
+                               | color(findStatusColor(status)) | bold};
+    auto nameIndex = first.size();
+    first.push_back(text(row.name) | bold);
 
-    if (tracker.isRecent(row.path, nowMs(), recentWindowMs))
-        first.push_back(text(" ◆") | color(Color::Magenta));
+    std::ranges::move(renderFileMarkers(row.path, nowMs()),
+                      std::back_inserter(first));
 
-    if (tracker.isUnseen(row.path))
-        first.push_back(text(" ●") | color(Color::Cyan));
-
-    if (auto comments = countOpenComments(row.path); comments > 0)
-        first.push_back(text(" ✎" + std::to_string(comments))
-                        | color(Color::Yellow));
+    if (file && !file->get().pathBeforeRename.empty())
+        insertPathBeforeRename(first, nameIndex, file->get(), list.width);
 
     auto lines = Elements {hbox(std::move(first))};
 
@@ -586,7 +577,7 @@ NarrowHeader Viewer::describeNarrowDiffHeader() const
         return header;
 
     const auto& file = selected->get();
-    header.title = file.path;
+    header.title = describePathWithRename(file);
     header.detail = std::string(1, statusLetter(file.status)) + " +"
                     + std::to_string(file.added) + " -"
                     + std::to_string(file.removed);

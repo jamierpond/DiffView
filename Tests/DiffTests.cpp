@@ -45,6 +45,7 @@ auto tParsesFiles = test("Diff/parses each file with its status") = []
     check(files.size() == 3);
     check(files[0].path == "src/Focus.cpp");
     check(files[0].status == FileStatus::modified);
+    check(files[0].pathBeforeRename.empty());
     check(files[1].path == "new file.txt");
     check(files[1].status == FileStatus::added);
     check(files[2].path == "old.bin");
@@ -181,6 +182,73 @@ auto tParsesPureRename =
     auto files = parseDiff(renamed);
 
     check(files.size() == 1);
+    check(files[0].status == FileStatus::renamed);
     check(files[0].path == "src/new.txt");
+    check(files[0].pathBeforeRename == "old name.txt");
     check(files[0].hunks.empty());
+};
+
+auto tParsesEditedRename =
+    test("Diff/a rename with an edit has hunks for the changed lines only") = []
+{
+    constexpr auto renamed = "diff --git a/src/Old.cpp b/lib/New.cpp\n"
+                             "similarity index 90%\n"
+                             "rename from src/Old.cpp\n"
+                             "rename to lib/New.cpp\n"
+                             "index 1111111..2222222 100644\n"
+                             "--- a/src/Old.cpp\n"
+                             "+++ b/lib/New.cpp\n"
+                             "@@ -4,3 +4,3 @@ void run()\n"
+                             " one\n"
+                             "-two\n"
+                             "+TWO\n"
+                             " three\n";
+
+    auto files = parseDiff(renamed);
+
+    check(files.size() == 1);
+    check(files[0].status == FileStatus::renamed);
+    check(files[0].path == "lib/New.cpp");
+    check(files[0].pathBeforeRename == "src/Old.cpp");
+    check(files[0].hunks.size() == 1);
+    check(files[0].hunks[0].lines.size() == 4);
+    check(files[0].added == 1 && files[0].removed == 1);
+};
+
+auto tParsesQuotedRename = test("Diff/a rename between quoted paths parses") = []
+{
+    constexpr auto renamed =
+        "diff --git \"a/old\\tname.txt\" \"b/new dir/ta\\tb.txt\"\n"
+        "similarity index 100%\n"
+        "rename from \"old\\tname.txt\"\n"
+        "rename to \"new dir/ta\\tb.txt\"\n";
+
+    auto files = parseDiff(renamed);
+
+    check(files.size() == 1);
+    check(files[0].path == "new dir/ta\tb.txt");
+    check(files[0].pathBeforeRename == "old\tname.txt");
+};
+
+auto tDescribesRename = test("Diff/a rename is described as old → new") = []
+{
+    auto file = FileDiff {.path = "src/new.txt", .pathBeforeRename = "src/old.txt"};
+    check(describePathWithRename(file) == "src/old.txt → src/new.txt");
+    check(describePathBeforeRenameFromNewFolder(file) == "old.txt");
+
+    file.pathBeforeRename = "lib/old.txt";
+    check(describePathBeforeRenameFromNewFolder(file) == "lib/old.txt");
+
+    check(describePathWithRename(FileDiff {.path = "a.txt"}) == "a.txt");
+};
+
+auto tRenameFingerprint =
+    test("Diff/fingerprint follows the path before a rename") = []
+{
+    auto first = FileDiff {.path = "new.txt", .pathBeforeRename = "a.txt"};
+    auto second = FileDiff {.path = "new.txt", .pathBeforeRename = "b.txt"};
+    finalize(first);
+    finalize(second);
+
+    check(first.fingerprint != second.fingerprint);
 };

@@ -5,6 +5,7 @@
 #include <ranges>
 #include <span>
 #include <map>
+#include <optional>
 #include <sstream>
 
 namespace diffview
@@ -105,6 +106,22 @@ void appendBlock(std::vector<DiffRow>& rows,
     }
 
     rows.push_back({.kind = RowKind::annotationBottom, .annotation = annotation.id});
+}
+std::optional<std::string> describeWhyFileShowsNoLines(const FileDiff& file)
+{
+    if (file.binary)
+        return "Binary file";
+
+    if (!file.note.empty())
+        return file.note;
+
+    if (!file.hunks.empty())
+        return std::nullopt;
+
+    if (file.status == FileStatus::renamed)
+        return "Moved with no content changes";
+
+    return "No content changes (mode or empty file)";
 }
 } // namespace
 
@@ -213,13 +230,8 @@ std::vector<DiffRow> buildRows(const FileDiff& file,
             appendBlock(rows, annotation, folds, wrapWidth);
     }
 
-    if (file.binary)
-        rows.push_back({.kind = RowKind::message, .text = "Binary file"});
-    else if (!file.note.empty())
-        rows.push_back({.kind = RowKind::message, .text = file.note});
-    else if (file.hunks.empty())
-        rows.push_back({.kind = RowKind::message,
-                        .text = "No content changes (mode or empty file)"});
+    if (auto message = describeWhyFileShowsNoLines(file))
+        rows.push_back({.kind = RowKind::message, .text = *message});
 
     auto flat = 0;
 

@@ -30,6 +30,9 @@ std::vector<std::string> wrap(std::string_view line, int width);
 // The last `count` code points, all of the text when it has fewer.
 std::string_view keepLastCodepoints(std::string_view text, int count);
 
+// The path's end, which names the file, when the whole path does not fit.
+std::string fitPathToWidth(const std::string& path, int width);
+
 struct ByteRange
 {
     std::size_t start = 0;

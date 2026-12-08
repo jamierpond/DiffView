@@ -49,12 +49,14 @@ enum class FileStatus
     added,
     deleted,
     untracked,
-    unchanged
+    unchanged,
+    renamed
 };
 
 struct FileDiff
 {
     std::string path;
+    std::string pathBeforeRename;
     FileStatus status = FileStatus::modified;
     bool binary = false;
 
@@ -73,6 +75,12 @@ using OptionalFileDiff = std::optional<std::reference_wrapper<const FileDiff>>;
 
 // Expects a/ b/ prefixes (see git::diff). A rename is listed under its new path.
 std::vector<FileDiff> parseDiff(std::string_view text);
+
+// "old → new" for a renamed file, otherwise its path.
+std::string describePathWithRename(const FileDiff& file);
+
+// The old name alone when a rename kept the folder, the whole old path otherwise.
+std::string describePathBeforeRenameFromNewFolder(const FileDiff& file);
 
 // A NUL in the first 8000 bytes means binary, as git decides it.
 // A file with no changes, shown whole: every line unchanged.

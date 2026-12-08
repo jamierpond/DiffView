@@ -265,14 +265,17 @@ private:
     std::string describeSubmitButton() const;
     ftxui::Element renderNarrowFiles(ScreenArea page);
     ftxui::Element renderNarrowFileList(ScreenArea body);
-    std::vector<ftxui::Element>
-        renderNarrowFileEntry(const TreeRow& row, int index, int entryHeight);
+    std::vector<ftxui::Element> renderNarrowFileEntry(const TreeRow& row,
+                                                      int index,
+                                                      int entryHeight,
+                                                      ScreenArea list);
     std::vector<ftxui::Element>
         renderNarrowDirectoryLines(const TreeRow& row, const NarrowEntryLead& lead);
     std::vector<ftxui::Element>
         renderNarrowGeneralLines(const NarrowEntryLead& lead);
     std::vector<ftxui::Element> renderNarrowFileLines(const TreeRow& row,
-                                                      const NarrowEntryLead& lead);
+                                                      const NarrowEntryLead& lead,
+                                                      ScreenArea list);
     ftxui::Element renderNarrowDiff(ScreenArea page);
     NarrowHeader describeNarrowDiffHeader() const;
     ftxui::Element renderNarrowDiffBody(ScreenArea body);
@@ -292,6 +295,11 @@ private:
     // Render.cpp
     ftxui::Element render();
     ftxui::Element renderTree(int width, int height);
+    ftxui::Elements renderFileMarkers(const std::string& path, std::int64_t now);
+    ftxui::Elements renderTreeFileParts(ftxui::Elements parts,
+                                        const TreeRow& row,
+                                        int width,
+                                        std::int64_t now);
     std::string describeFileListTitle() const;
     int countOpenComments(const std::string& path) const;
     int countOpenGeneralNotes() const;
