@@ -786,12 +786,7 @@ void Viewer::runCommandLine(const std::string& line)
     else if (name == "q!" || name == "quit!")
         screen.Exit();
     else if (name == "base")
-    {
-        if (argument.empty())
-            openPicker(PickerKind::base);
-        else
-            changeBase(argument);
-    }
+        changeBase(argument);
     else if (name == "note")
         commentGeneral();
     else if (name == "filter")

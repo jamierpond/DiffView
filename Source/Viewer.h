@@ -181,6 +181,7 @@ private:
     bool refuseForPipedDiff(std::string_view feature);
     bool refuseCommentWhenReadOnly();
     std::string describeBase() const;
+    std::string describePromptArgumentHint() const;
     void reloadReviewStoreUnlessReadOnly();
 
     // Comments.cpp

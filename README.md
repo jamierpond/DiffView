@@ -55,7 +55,7 @@ usual when dv runs inside a git work tree; elsewhere the diff is read-only.
 | `Space pf` | Find a changed file | `F1` `g?` | Help |
 | `Space ps` | Grep every changed line | `q` `:q` | Quit (asks about an unsent draft) |
 | `Space pc` | Every comment, newest first; Enter amends | `:` | Commands (Tab completes): `submit q base comments note resolved full filter edit help` |
-| `b` `:base` | Change base | `R` | Reply on the comment's thread |
+| `b` `:base` | Change base; `:base` alone goes back to `HEAD` | `R` | Reply on the comment's thread |
 | `r` | Refresh | `a` | All files / changed files only |
 | `f` `:full` | Whole file inline / diff context | `f` `F` `:filter` | Tree: filter files by regex (`!re` inverts) / clear |
 | `y` `V` … `y` | Copy the line / range, also over ssh | `s` | Tree / flat list by size of change |

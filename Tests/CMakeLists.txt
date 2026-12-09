@@ -2,6 +2,7 @@
 add_executable(DiffViewTests
         AnnotationsTests.cpp
         ChangeTrackerTests.cpp
+        CommandHintTests.cpp
         DiffRowsTests.cpp
         DiffTests.cpp
         FileTreeTests.cpp

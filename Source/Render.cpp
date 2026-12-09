@@ -1,6 +1,7 @@
 #include "RenderParts.h"
 #include "Viewer.h"
 
+#include <CommandHint.h>
 #include <Highlight.h>
 #include <IntraLine.h>
 #include <Text.h>
@@ -1136,7 +1137,22 @@ Element Viewer::renderPrompt()
          text(typed.substr(0, at)) | color(typedColour),
          text(at < typed.size() ? typed.substr(at, 1) : " ") | inverted,
          text(at < typed.size() ? typed.substr(at + 1) : "") | color(typedColour),
+         text(describePromptArgumentHint()) | dim | xflex_shrink,
          filler()});
+}
+
+std::string Viewer::describePromptArgumentHint() const
+{
+    if (prompt != Prompt::command)
+        return {};
+
+    auto hint = describeCommandArgumentHint(
+        findCommandTakingArgument(promptLine.text()), {describeBase()});
+
+    if (hint.empty())
+        return {};
+
+    return "  " + hint;
 }
 
 Element Viewer::renderModal()
@@ -1341,7 +1357,8 @@ Element Viewer::renderHelp()
                    row("S  :submit", "submit the draft as a review round"),
                    separator(),
                    row("e  o", "edit in $EDITOR / open with the OS"),
-                   row("b  :base", "change base (branch... = merge-base)"),
+                   row("b  :base", "change base (branch... = merge-base);"),
+                   row("", ":base alone goes back to HEAD"),
                    row("r  :q  q", "refresh, quit"),
                    separator(),
                    text("Comment box: vim. i a o insert, Esc normal, :w :wq :q!,")

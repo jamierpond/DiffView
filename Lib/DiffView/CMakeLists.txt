@@ -1,6 +1,7 @@
 add_library(DiffViewCore STATIC
         Annotations.cpp
         ChangeTracker.cpp
+        CommandHint.cpp
         Diff.cpp
         DiffRows.cpp
         FileTree.cpp
